@@ -75,9 +75,24 @@ fn rejecting_hook_stops_the_push() {
 }
 
 #[test]
+fn passing_hook_output_stays_out_of_the_porcelain_report() {
+    let repo = repo_with_hook("stdout", "echo lint ok");
+    let output = git(
+        &repo,
+        &["push", "--porcelain", "--no-verify", "origin", "main"],
+    );
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(output.stdout.starts_with(b"To "));
+    assert!(stderr(&output).contains("lint ok"));
+}
+
+#[test]
 fn hook_may_run_the_proxy_itself() {
-    let repo = repo_with_hook("nested", &format!("'{PROXY}' --version"));
-    let output = push(&repo);
+    let repo = repo_with_hook("nested", &format!("exec '{PROXY}' --version"));
+    let output = git(
+        &repo,
+        &["push", "--porcelain", "--no-verify", "origin", "main"],
+    );
     assert!(output.status.success(), "{}", stderr(&output));
     assert!(remote_has_main(&repo));
 }

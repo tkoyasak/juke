@@ -6,6 +6,9 @@ jj pushes with `git push --no-verify`, which skips the hooks. juke drops that
 one option and hands everything else to the real Git unchanged. It has no
 dependencies and runs on macOS and Linux.
 
+Hooks share stdout with the push report that jj parses, so juke moves their
+output to stderr. Otherwise jj would report a failure for a push that succeeded.
+
 ## Install
 
 The path of the real Git is fixed at build time:

@@ -1,6 +1,7 @@
 use std::ffi::OsString;
-use std::os::unix::process::CommandExt;
-use std::process::{Command, exit};
+use std::io::{self, BufRead, BufReader, Read, Write};
+use std::os::unix::process::{CommandExt, ExitStatusExt, parent_id};
+use std::process::{Command, Stdio, exit};
 
 const REAL_GIT: &str = env!("REAL_GIT", "set REAL_GIT to the absolute path of git");
 const _: () = assert!(
@@ -13,17 +14,68 @@ const PID_VAR: &str = "JUKE_PID";
 fn main() {
     // Comparing REAL_GIT with current_exe would miss copies and wrapper scripts
     // that exec back here. A plain marker variable would reject a hook that
-    // runs jj itself. exec keeps the PID, so only a real loop sees its own.
-    let pid = std::process::id().to_string();
-    if std::env::var_os(PID_VAR).is_some_and(|previous| previous == *pid) {
+    // runs jj itself. A loop comes back as this process or as its direct child,
+    // while a hook is always at least one real git further down.
+    let pid = std::process::id();
+    let previous = std::env::var(PID_VAR).ok().and_then(|pid| pid.parse().ok());
+    if previous.is_some_and(|previous: u32| previous == pid || previous == parent_id()) {
         eprintln!("juke: {REAL_GIT} runs juke again; rebuild with REAL_GIT set to the real git");
         exit(1);
     }
 
-    let args = allow_hooks(std::env::args_os().skip(1).collect());
-    let error = Command::new(REAL_GIT).args(args).env(PID_VAR, pid).exec();
-    eprintln!("juke: cannot execute {REAL_GIT}: {error}");
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let porcelain_push =
+        push_index(&args).is_some_and(|push| args[push..].iter().any(|arg| arg == "--porcelain"));
+    let mut git = Command::new(REAL_GIT);
+    git.args(allow_hooks(args)).env(PID_VAR, pid.to_string());
+    let error = if porcelain_push {
+        match run_porcelain_push(&mut git) {
+            Ok(code) => exit(code),
+            Err(error) => error,
+        }
+    } else {
+        git.exec()
+    };
+    eprintln!("juke: cannot run {REAL_GIT}: {error}");
     exit(127);
+}
+
+fn run_porcelain_push(git: &mut Command) -> io::Result<i32> {
+    let mut child = git.stdout(Stdio::piped()).spawn()?;
+    let output = child.stdout.take().expect("stdout is piped");
+    let report = split_report(output, &mut io::stderr())?;
+    io::stdout().write_all(&report)?;
+    let status = child.wait()?;
+    Ok(status
+        .code()
+        .unwrap_or_else(|| 128 + status.signal().unwrap_or(0)))
+}
+
+/// Returns git's push report and forwards the hook output before it to `hooks`.
+///
+/// Hooks inherit git's stdout, and jj fails to parse a report with anything in
+/// front of it, although the push has already reached the remote by then.
+fn split_report(output: impl Read, hooks: &mut impl Write) -> io::Result<Vec<u8>> {
+    let mut output = BufReader::new(output);
+    let mut report = Vec::new();
+    let mut line = Vec::new();
+    while output.read_until(b'\n', &mut line)? > 0 {
+        // Hook output without a final newline ends up on the header line, so
+        // matching only at the start of a line would miss the header.
+        let is_ref_status = line.get(1) == Some(&b'\t');
+        let header = line.windows(3).rposition(|bytes| bytes == b"To ");
+        match header {
+            Some(start) if !is_ref_status => {
+                hooks.write_all(&report)?;
+                hooks.write_all(&line[..start])?;
+                report = line.split_off(start);
+            }
+            _ if report.is_empty() => hooks.write_all(&line)?,
+            _ => report.extend_from_slice(&line),
+        }
+        line.clear();
+    }
+    Ok(report)
 }
 
 fn allow_hooks(mut args: Vec<OsString>) -> Vec<OsString> {
@@ -89,5 +141,24 @@ mod tests {
     #[test]
     fn arguments_after_the_separator_are_kept() {
         check("push --no-verify -- --no-verify", "push -- --no-verify");
+    }
+
+    fn check_split(hook_output: &str) {
+        let report = "To /r\n!\ta:b\t[remote rejected] (Go To docs)\nDone\n";
+        let mut hooks = Vec::new();
+        let output = format!("{hook_output}{report}");
+        assert_eq!(
+            split_report(output.as_bytes(), &mut hooks).unwrap(),
+            report.as_bytes()
+        );
+        assert_eq!(hooks, hook_output.as_bytes());
+    }
+
+    #[test]
+    fn hook_output_is_separated_from_the_report() {
+        check_split("");
+        check_split("lint ok\n");
+        check_split("no final newline");
+        check_split("To fix, run x\nDone\n");
     }
 }
