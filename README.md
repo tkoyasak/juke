@@ -23,6 +23,11 @@ To stop using it, run `jj config unset --user git.executable-path`.
 ## Limits
 
 - Hooks run against the working tree, which may differ from the pushed commit.
+- In a secondary jj workspace, hooks see that workspace's files but the primary
+  workspace's `HEAD` and index. Hooks that compare against them, as pre-commit
+  does, may misjudge.
+- In a non-colocated repository, Git has no work tree, so hooks that call
+  `git rev-parse --show-toplevel` or read `HEAD` fail.
 - When a hook rejects a push, jj may report `Git push output unfamiliar`. The
   push has still been stopped.
 
