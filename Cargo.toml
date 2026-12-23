@@ -1,0 +1,10 @@
+[package]
+name = "jj-git"
+version = "0.0.0"
+edition = "2024"
+description = "Git proxy that lets jj git push run pre-push hooks"
+license = "MIT"
+repository = "https://github.com/tkoyasak/jj-git"
+
+[profile.release]
+strip = true

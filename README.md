@@ -1,0 +1,39 @@
+# jj-git
+
+A Git proxy that lets `jj git push` run your existing `pre-push` hooks.
+
+jj pushes with `git push --no-verify`, which skips the hooks. jj-git drops that
+one option and hands everything else to the real Git unchanged. It has no
+dependencies and runs on macOS and Linux.
+
+## Install
+
+The path of the real Git is fixed at build time:
+
+```sh
+REAL_GIT="$(command -v git)" cargo install --locked --git https://github.com/tkoyasak/jj-git
+jj config set --user git.executable-path "$(command -v jj-git)"
+```
+
+Rebuild if that path stops existing. If it leads back to jj-git, jj-git reports
+the loop and exits.
+
+To stop using it, run `jj config unset --user git.executable-path`.
+
+## Limits
+
+- Hooks run against the working tree, which may differ from the pushed commit.
+- When a hook rejects a push, jj may report `Git push output unfamiliar`. The
+  push has still been stopped.
+
+## Development
+
+```sh
+REAL_GIT="$(command -v git)" cargo test
+```
+
+## Credits
+
+The idea and the way arguments are read come from
+[hari](https://github.com/yukimemi/hari), which also supports Windows and has an
+installer.
