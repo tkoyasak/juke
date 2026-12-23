@@ -40,5 +40,5 @@ REAL_GIT="$(command -v git)" cargo test
 ## Credits
 
 The idea and the way arguments are read come from
-[hari](https://github.com/yukimemi/hari), which also supports Windows and has an
+[yukimemi/hari](https://github.com/yukimemi/hari), which also supports Windows and has an
 installer.
