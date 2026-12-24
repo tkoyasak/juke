@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "jj-git"
+name = "juke"
 version = "0.0.0"

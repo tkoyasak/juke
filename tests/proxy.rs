@@ -3,7 +3,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-const PROXY: &str = env!("CARGO_BIN_EXE_jj-git");
+const PROXY: &str = env!("CARGO_BIN_EXE_juke");
 
 fn isolated(program: &str) -> Command {
     let mut command = Command::new(program);
@@ -85,9 +85,9 @@ fn hook_may_run_the_proxy_itself() {
 #[test]
 fn exec_loop_is_reported() {
     let output = isolated("/bin/sh")
-        .args(["-c", r#"JJ_GIT_PID=$$ exec "$0" --version"#, PROXY])
+        .args(["-c", r#"JUKE_PID=$$ exec "$0" --version"#, PROXY])
         .output()
         .unwrap();
     assert_eq!(output.status.code(), Some(1));
-    assert!(stderr(&output).contains("runs jj-git again"));
+    assert!(stderr(&output).contains("runs juke again"));
 }

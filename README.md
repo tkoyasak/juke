@@ -1,8 +1,8 @@
-# jj-git
+# juke
 
 A Git proxy that lets `jj git push` run your existing `pre-push` hooks.
 
-jj pushes with `git push --no-verify`, which skips the hooks. jj-git drops that
+jj pushes with `git push --no-verify`, which skips the hooks. juke drops that
 one option and hands everything else to the real Git unchanged. It has no
 dependencies and runs on macOS and Linux.
 
@@ -11,11 +11,11 @@ dependencies and runs on macOS and Linux.
 The path of the real Git is fixed at build time:
 
 ```sh
-REAL_GIT="$(command -v git)" cargo install --locked --git https://github.com/tkoyasak/jj-git
-jj config set --user git.executable-path "$(command -v jj-git)"
+REAL_GIT="$(command -v git)" cargo install --locked --git https://github.com/tkoyasak/juke
+jj config set --user git.executable-path "$(command -v juke)"
 ```
 
-Rebuild if that path stops existing. If it leads back to jj-git, jj-git reports
+Rebuild if that path stops existing. If it leads back to juke, juke reports
 the loop and exits.
 
 To stop using it, run `jj config unset --user git.executable-path`.

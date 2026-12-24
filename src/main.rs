@@ -8,7 +8,7 @@ const _: () = assert!(
     "REAL_GIT must be an absolute path"
 );
 
-const PID_VAR: &str = "JJ_GIT_PID";
+const PID_VAR: &str = "JUKE_PID";
 
 fn main() {
     // Comparing REAL_GIT with current_exe would miss copies and wrapper scripts
@@ -16,15 +16,13 @@ fn main() {
     // runs jj itself. exec keeps the PID, so only a real loop sees its own.
     let pid = std::process::id().to_string();
     if std::env::var_os(PID_VAR).is_some_and(|previous| previous == *pid) {
-        eprintln!(
-            "jj-git: {REAL_GIT} runs jj-git again; rebuild with REAL_GIT set to the real git"
-        );
+        eprintln!("juke: {REAL_GIT} runs juke again; rebuild with REAL_GIT set to the real git");
         exit(1);
     }
 
     let args = allow_hooks(std::env::args_os().skip(1).collect());
     let error = Command::new(REAL_GIT).args(args).env(PID_VAR, pid).exec();
-    eprintln!("jj-git: cannot execute {REAL_GIT}: {error}");
+    eprintln!("juke: cannot execute {REAL_GIT}: {error}");
     exit(127);
 }
 
