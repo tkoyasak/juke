@@ -2,6 +2,7 @@
 name = "juke"
 version = "0.0.0"
 publish = false
+rust-version = "1.100.1"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/tkoyasak/juke"
