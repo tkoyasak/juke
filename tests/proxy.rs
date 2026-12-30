@@ -75,6 +75,31 @@ fn rejecting_hook_stops_the_push() {
 }
 
 #[test]
+fn relative_hooks_path_is_found_from_a_subdirectory_of_a_jj_workspace() {
+    let repo = repo_with_hook("subdirectory", "echo hook ran");
+    fs::rename(repo.join(".git/hooks"), repo.join("hooks")).unwrap();
+    let remote = repo.join("../remote");
+    for args in [
+        &["config", "core.hooksPath", "hooks"][..],
+        &["remote", "set-url", "origin", remote.to_str().unwrap()],
+    ] {
+        assert!(git(&repo, args).status.success());
+    }
+    fs::create_dir(repo.join(".jj")).unwrap();
+    let subdirectory = repo.join("a/b");
+    fs::create_dir_all(&subdirectory).unwrap();
+    let output = isolated(PROXY)
+        .current_dir(&subdirectory)
+        .arg("--git-dir")
+        .arg(repo.join(".git"))
+        .args(["push", "--porcelain", "--no-verify", "origin", "main"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(stderr(&output).contains("hook ran"));
+}
+
+#[test]
 fn passing_hook_output_stays_out_of_the_porcelain_report() {
     let repo = repo_with_hook("stdout", "echo lint ok");
     let output = git(

@@ -1,6 +1,7 @@
 use std::ffi::OsString;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::unix::process::{CommandExt, ExitStatusExt, parent_id};
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio, exit};
 
 const REAL_GIT: &str = env!("REAL_GIT", "set REAL_GIT to the absolute path of git");
@@ -27,6 +28,9 @@ fn main() {
     let porcelain_push =
         push_index(&args).is_some_and(|push| args[push..].iter().any(|arg| arg == "--porcelain"));
     let mut git = Command::new(REAL_GIT);
+    if let Some(root) = workspace_root(&args) {
+        git.current_dir(root);
+    }
     git.args(allow_hooks(args)).env(PID_VAR, pid.to_string());
     let error = if porcelain_push {
         match run_porcelain_push(&mut git) {
@@ -76,6 +80,26 @@ fn split_report(output: impl Read, hooks: &mut impl Write) -> io::Result<Vec<u8>
         line.clear();
     }
     Ok(report)
+}
+
+/// Returns the root of the jj workspace to push from, if jj started the push.
+///
+/// jj passes `--git-dir` and stays in the user's directory. Git then takes that
+/// directory for the top of the work tree, and skips the hooks of a relative
+/// `core.hooksPath` that it does not find there.
+fn workspace_root(args: &[OsString]) -> Option<PathBuf> {
+    let push = push_index(args)?;
+    // Not for a relative path: it would lead elsewhere from the root.
+    let started_by_jj = args[..push]
+        .windows(2)
+        .any(|pair| pair[0] == "--git-dir" && Path::new(&pair[1]).is_absolute());
+    if !started_by_jj {
+        return None;
+    }
+    // Not the parent of the Git directory: a secondary workspace is elsewhere.
+    let current = std::env::current_dir().ok()?;
+    let root = current.ancestors().find(|dir| dir.join(".jj").is_dir())?;
+    Some(root.to_path_buf())
 }
 
 fn allow_hooks(mut args: Vec<OsString>) -> Vec<OsString> {

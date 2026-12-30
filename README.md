@@ -9,6 +9,10 @@ dependencies and runs on macOS and Linux.
 Hooks share stdout with the push report that jj parses, so juke moves their
 output to stderr. Otherwise jj would report a failure for a push that succeeded.
 
+jj also starts Git in your current directory, where Git does not find the hooks
+of a relative `core.hooksPath` unless you are at the root of the workspace. juke
+starts Git at that root.
+
 ## Install
 
 The path of the real Git is fixed at build time:
@@ -31,6 +35,8 @@ To stop using it, run `jj config unset --user git.executable-path`.
   does, may misjudge.
 - In a non-colocated repository, Git has no work tree, so hooks that call
   `git rev-parse --show-toplevel` or read `HEAD` fail.
+- With `jj -R <path> git push` from outside that workspace, juke does not know its
+  root. Git then skips the hooks of a relative `core.hooksPath`.
 - When a hook rejects a push, jj may report `Git push output unfamiliar`. The
   push has still been stopped.
 
